@@ -32,7 +32,9 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	/* Returns the ID of the new connection. */
+	/* Returns the ID of the new connection.
+	ipAddress can be an IPv4 address ("127.0.0.1"), an IPv6 address ("::1" or "[::1]") or a host name ("example.com"), which is resolved with DNS.
+	A host name can resolve to several addresses: they are tried in order until one connects. */
 	UFUNCTION(BlueprintCallable, Category = "Socket")
 	void Connect(const FString& ipAddress, int32 port, 
 		const FTcpSocketDisconnectDelegate& OnDisconnected, const FTcpSocketConnectDelegate& OnConnected,
@@ -127,7 +129,7 @@ public:
 	/* Used by the separate threads to print to console on the main thread. */
 	static void PrintToConsole(FString Str, bool Error);
 
-	/* Buffer size in bytes. Currently not used. */
+	/* Buffer size in bytes. It's set only when creating a socket, never afterwards. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Socket")
 	int32 SendBufferSize = 16384;
 
@@ -201,7 +203,16 @@ public:
 	bool isConnected();
 
 private:
-	/* Blocking send */
+	/* Resolves ipAddress and connects to the first address that answers. Returns false if it failed or if Stop() was called meanwhile. */
+	bool ConnectToServer(class ISocketSubsystem* SocketSubsystem);
+
+	/* Turns ipAddress into addresses: parses an IPv4/IPv6 address, or resolves a host name. Empty on failure or if Stop() was called. */
+	TArray<TSharedRef<class FInternetAddr>> ResolveAddress(class ISocketSubsystem* SocketSubsystem);
+
+	/* Creates Socket and connects it to Address. On failure destroys Socket and returns false. */
+	bool ConnectToAddress(class ISocketSubsystem* SocketSubsystem, const class FInternetAddr& Address);
+
+	/* Sends all the bytes, waiting while the socket's send buffer is full. Returns false on error or if Stop() was called. */
 	bool BlockingSend(const uint8* Data, int32 BytesToSend);
 
 	/** thread should continue running */
